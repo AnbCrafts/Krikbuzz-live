@@ -191,16 +191,17 @@ export function FanChatPanel({
               <SlingButton
                 onSend={() => sendCurrentMessage()}
                 disabled={sending || !text.trim() || cooldownSec > 0}
-                padColor="#10b981"
-                iconColor="#052e16"
+                padColor="#f5f5f5"
+                iconColor="#0f172a"
                 accentColor="#34d399"
                 wellColor="#1e293b"
-                bandColor="#475569"
-                size={40}
-                armAt={28}
-                maxPull={72}
-                particles={12}
-                spread={44}
+                bandColor="#64748b"
+                size={46}
+                strokeWidth={2.6}
+                armAt={30}
+                maxPull={110}
+                particles={14}
+                spread={54}
                 tapSends
                 ariaLabel="Send chat message (tap or pull)"
               />

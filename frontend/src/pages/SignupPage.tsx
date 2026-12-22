@@ -1,8 +1,9 @@
-import { ArrowRight, Loader2, UserPlus } from 'lucide-react'
+import { Loader2, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { AppHeader } from '../components/layout/AppHeader'
+import { SlingButton } from '../components/ui/SlingButton'
 import { useToast } from '../components/ui/useToast'
 import { useAuth } from '../context/useAuth'
 import { ApiError } from '../lib/api'
@@ -33,8 +34,7 @@ export function SignupPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
+  const performSignup = async () => {
     setError(null)
 
     const parsed = signupSchema.safeParse({ name, email, password })
@@ -61,6 +61,11 @@ export function SignupPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    await performSignup()
   }
 
   return (
@@ -148,20 +153,40 @@ export function SignupPage() {
               </div>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-            >
-              {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  Sign up
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
+            <button type="submit" className="sr-only">
+              Sign up
             </button>
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#24324d] bg-[#0b1120]/70 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  {submitting ? 'Creating account…' : 'Create your fan pass'}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Pull &amp; release or tap the sling button
+                </p>
+              </div>
+              {submitting ? (
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+              ) : (
+                <SlingButton
+                  onSend={() => performSignup()}
+                  disabled={submitting || !name.trim() || !email.trim() || !password}
+                  padColor="#f5f5f5"
+                  iconColor="#0f172a"
+                  accentColor="#34d399"
+                  wellColor="#1e293b"
+                  bandColor="#64748b"
+                  size={52}
+                  strokeWidth={2.8}
+                  armAt={34}
+                  maxPull={120}
+                  particles={14}
+                  spread={60}
+                  tapSends
+                  ariaLabel="Sign up (tap or pull to launch)"
+                />
+              )}
+            </div>
           </form>
 
           <p className="mt-6 text-center text-xs text-slate-400">
