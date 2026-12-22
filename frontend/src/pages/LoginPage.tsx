@@ -1,4 +1,4 @@
-import { Loader2, LogIn } from 'lucide-react'
+import { LogIn } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
@@ -41,7 +41,10 @@ export function LoginPage() {
     try {
       const user = await login(parsed.data.email, parsed.data.password)
       showToast(`Welcome back, ${user.name}!`, 'success')
-      void navigate(from, { replace: true })
+      // Let the slingshot projectile burst finish before navigating.
+      window.setTimeout(() => {
+        void navigate(from, { replace: true })
+      }, 360)
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -136,31 +139,27 @@ export function LoginPage() {
                   Pull &amp; release or tap the sling button
                 </p>
               </div>
-              {submitting ? (
-                <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
-              ) : (
-                <SlingButton
-                  onSend={() => performLogin()}
-                  disabled={submitting || !email.trim() || !password}
-                  padColor="#f5f5f5"
-                  iconColor="#18181b"
-                  accentColor="#34d399"
-                  wellColor="#27272a"
-                  bandColor="#52525b"
-                  size={56}
-                  strokeWidth={3}
-                  armAt={48}
-                  maxPull={160}
-                  launchSpeed={2600}
-                  recoil={0.2}
-                  flight={120}
-                  particles={14}
-                  spread={60}
-                  axis="any"
-                  tapSends
-                  ariaLabel="Log in (tap or pull to launch)"
-                />
-              )}
+              <SlingButton
+                onSend={() => performLogin()}
+                disabled={submitting || !email.trim() || !password}
+                padColor="#f5f5f5"
+                iconColor="#18181b"
+                accentColor="#34d399"
+                wellColor="#27272a"
+                bandColor="#52525b"
+                size={56}
+                strokeWidth={3}
+                armAt={48}
+                maxPull={160}
+                launchSpeed={2600}
+                recoil={0.2}
+                flight={120}
+                particles={14}
+                spread={60}
+                axis="any"
+                tapSends
+                ariaLabel="Log in (tap or pull to launch)"
+              />
             </div>
           </form>
 
