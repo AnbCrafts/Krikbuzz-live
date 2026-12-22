@@ -2,6 +2,14 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AiModule } from './modules/ai/ai.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { MatchesModule } from './modules/matches/matches.module.js';
+import { PredictionsModule } from './modules/predictions/predictions.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
+import { SimulatorModule } from './modules/simulator/simulator.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -15,6 +23,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'backend',
     }),
+    HealthModule,
+    AuthModule,
+    MatchesModule,
+    PredictionsModule,
+    ChatModule,
+    AiModule,
+    SimulatorModule,
+    RealtimeModule,
   ],
   controllers: [AppController],
   providers: [AppService],
