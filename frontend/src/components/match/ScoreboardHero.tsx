@@ -1,10 +1,11 @@
-import { MapPin, WifiOff } from 'lucide-react'
+import { Award, MapPin, RotateCw, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type {
   BallEvent,
   MatchDetail,
   ScorecardSnapshot,
 } from '../../lib/types'
+import { FlipCard } from '../ui/FlipCard'
 import { ThisOverStrip } from './ThisOverStrip'
 
 interface ScoreboardHeroProps {
@@ -74,10 +75,9 @@ export function ScoreboardHero({
     match.oversPerInnings * 6 - scorecard.legalBalls,
   )
 
-  return (
-    <section
-      aria-label="Live scoreboard"
-      className={`overflow-hidden rounded-2xl border border-[#24324d] bg-gradient-to-br from-[#13203b] via-[#111a2e] to-[#0e172a] p-4 shadow-xl shadow-black/30 sm:p-6 ${flashClass}`}
+  const frontFace = (
+    <div
+      className={`h-full overflow-hidden rounded-[22px] border border-[#24324d] bg-gradient-to-br from-[#13203b] via-[#111a2e] to-[#0e172a] p-4 sm:p-6 ${flashClass}`}
     >
       {usingOfflineCache ? (
         <div className="mb-3 flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">
@@ -96,10 +96,16 @@ export function ScoreboardHero({
           </span>
           <span className="font-medium text-slate-200">{match.title}</span>
         </div>
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="h-3.5 w-3.5" />
-          {match.venue}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="hidden items-center gap-1 sm:inline-flex">
+            <MapPin className="h-3.5 w-3.5" />
+            {match.venue}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+            <RotateCw className="h-3 w-3" />
+            Flip stats
+          </span>
+        </div>
       </div>
 
       {/* Main score readout with polite screen-reader updates */}
@@ -197,6 +203,105 @@ export function ScoreboardHero({
           currentOver={scorecard.currentOver}
         />
       </div>
+    </div>
+  )
+
+  const backFace = (
+    <div className="flex h-full flex-col justify-between rounded-[22px] border border-emerald-500/35 bg-gradient-to-br from-[#0e2030] via-[#111a2e] to-[#0b1120] p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Award className="h-4.5 w-4.5 text-emerald-400" />
+          <h2 className="text-sm font-bold text-white sm:text-base">
+            Quick Match Snapshot · {match.battingTeam}{' '}
+            <span className="tabular-nums text-emerald-300">
+              {scorecard.totalRuns}/{scorecard.wickets}
+            </span>
+          </h2>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+          <RotateCw className="h-3 w-3" />
+          Tap to flip
+        </span>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-[#24324d] bg-[#0b1120]/70 p-3.5">
+          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            Top Scorer
+          </p>
+          {scorecard.topScorer ? (
+            <>
+              <p className="mt-1 text-base font-bold text-white">
+                {scorecard.topScorer.name}
+              </p>
+              <p className="mt-0.5 text-xs text-emerald-300 tabular-nums">
+                {scorecard.topScorer.runs} ({scorecard.topScorer.balls}b) ·{' '}
+                {scorecard.topScorer.fours}×4 · {scorecard.topScorer.sixes}×6 · SR{' '}
+                {scorecard.topScorer.strikeRate.toFixed(1)}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-slate-500">No runs yet</p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-[#24324d] bg-[#0b1120]/70 p-3.5">
+          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            Top Bowler
+          </p>
+          {scorecard.topBowler ? (
+            <>
+              <p className="mt-1 text-base font-bold text-white">
+                {scorecard.topBowler.name}
+              </p>
+              <p className="mt-0.5 text-xs text-sky-300 tabular-nums">
+                {scorecard.topBowler.wickets}/{scorecard.topBowler.runsConceded} in{' '}
+                {scorecard.topBowler.overs} ov · Econ{' '}
+                {scorecard.topBowler.economy.toFixed(2)}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-slate-500">No wickets yet</p>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <span className="inline-flex items-center gap-1">
+          <MapPin className="h-3.5 w-3.5" />
+          {match.venue}
+        </span>
+        <span className="tabular-nums">
+          Legal balls: <strong className="text-slate-200">{scorecard.legalBalls}</strong> ·
+          Extras: <strong className="text-slate-200">{scorecard.extras}</strong>
+        </span>
+      </div>
+    </div>
+  )
+
+  return (
+    <section aria-label="Live scoreboard">
+      <FlipCard
+        front={frontFace}
+        back={backFace}
+        axis="y"
+        flipOnClick
+        draggable
+        dragDistance={40}
+        tilt
+        tiltMax={4}
+        glare
+        glareOpacity={0.1}
+        hoverScale={1.008}
+        perspective={1400}
+        stiffness={180}
+        damping={22}
+        width="100%"
+        radius={22}
+        background="#111a2e"
+        shadow
+        shadowOpacity={0.4}
+      />
     </section>
   )
 }

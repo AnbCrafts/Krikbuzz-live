@@ -3,14 +3,24 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from '../../context/useAuth'
 import { DEMO_MATCH_ID } from '../../lib/config'
 import type { StreamStatus } from '../../lib/types'
+import { BellToggle } from '../ui/BellToggle'
 import { ConnectionBadge } from './ConnectionBadge'
 
 interface AppHeaderProps {
   streamStatus?: StreamStatus
   replayedCount?: number
+  alertsEnabled?: boolean
+  unreadAlerts?: number
+  onToggleAlerts?: (pressed: boolean) => void
 }
 
-export function AppHeader({ streamStatus, replayedCount }: AppHeaderProps) {
+export function AppHeader({
+  streamStatus,
+  replayedCount,
+  alertsEnabled,
+  unreadAlerts = 0,
+  onToggleAlerts,
+}: AppHeaderProps) {
   const { user, isAdmin, logout } = useAuth()
   const location = useLocation()
 
@@ -60,6 +70,26 @@ export function AppHeader({ streamStatus, replayedCount }: AppHeaderProps) {
         </div>
 
         <div className="flex items-center gap-2.5">
+          {onToggleAlerts ? (
+            <div className="hidden sm:block">
+              <BellToggle
+                offLabel="Wicket alerts"
+                onLabel="Alerts on"
+                size="sm"
+                radius={999}
+                background="#111a2e"
+                color="#e2e8f0"
+                onBackground="#10b981"
+                onColor="#052e16"
+                count={unreadAlerts}
+                badge
+                badgeColor="#ef4444"
+                pressed={alertsEnabled}
+                onChange={onToggleAlerts}
+              />
+            </div>
+          ) : null}
+
           {streamStatus ? (
             <ConnectionBadge
               status={streamStatus}

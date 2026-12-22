@@ -1,7 +1,8 @@
-import { Loader2, Mic, MicOff, Send, Sparkles } from 'lucide-react'
+import { Loader2, Mic, MicOff, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoiceInput } from '../../hooks/useVoiceInput'
 import { ApiError, api } from '../../lib/api'
+import { SlingButton } from '../ui/SlingButton'
 
 interface QaItem {
   id: number
@@ -190,14 +191,22 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
             </button>
           ) : null}
 
-          <button
-            type="submit"
+          <SlingButton
+            onSend={() => submitQuestion(question)}
             disabled={loading || question.trim().length < 2}
-            aria-label="Submit question"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+            padColor="#38bdf8"
+            iconColor="#082f49"
+            accentColor="#7dd3fc"
+            wellColor="#1e293b"
+            bandColor="#475569"
+            size={40}
+            armAt={28}
+            maxPull={72}
+            particles={12}
+            spread={44}
+            tapSends
+            ariaLabel="Submit question (tap or pull)"
+          />
         </form>
       </div>
     </div>

@@ -20,6 +20,7 @@ import { ScoreboardHero } from '../components/match/ScoreboardHero'
 import { ScorecardPanel } from '../components/match/ScorecardPanel'
 import { LeaderboardPanel } from '../components/predictions/LeaderboardPanel'
 import { PredictionPanel } from '../components/predictions/PredictionPanel'
+import { PeekRating } from '../components/ui/PeekRating'
 import { useToast } from '../components/ui/useToast'
 import { useMatchStream } from '../hooks/useMatchStream'
 import { DEMO_MATCH_ID } from '../lib/config'
@@ -36,6 +37,27 @@ export function MatchCentrePage({ matchIdOverride }: { matchIdOverride?: string 
   const [desktopSideTab, setDesktopSideTab] = useState<DesktopSideTab>('chat')
   const [mobileTab, setMobileTab] = useState<MobileTab>('feed')
   const [leaderboardTick, setLeaderboardTick] = useState(0)
+  const [alertsEnabled, setAlertsEnabled] = useState(false)
+  const [unreadWickets, setUnreadWickets] = useState(0)
+
+  const handleToggleAlerts = useCallback(
+    (pressed: boolean) => {
+      setAlertsEnabled(pressed)
+      if (pressed) {
+        setUnreadWickets(0)
+        if (
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'default'
+        ) {
+          void Notification.requestPermission()
+        }
+        showToast('Wicket alerts enabled!', 'success')
+      } else {
+        showToast('Wicket alerts muted', 'info')
+      }
+    },
+    [showToast],
+  )
 
   const handleReplay = useCallback(
     (count: number) => {
@@ -46,12 +68,21 @@ export function MatchCentrePage({ matchIdOverride }: { matchIdOverride?: string 
 
   const handleWicket = useCallback(
     (ball: { bowler: string; dismissedPlayer: string | null; batter: string }) => {
-      showToast(
-        `WICKET! ${ball.dismissedPlayer ?? ball.batter} out off ${ball.bowler}!`,
-        'error',
-      )
+      const msg = `WICKET! ${ball.dismissedPlayer ?? ball.batter} out off ${ball.bowler}!`
+      if (alertsEnabled) {
+        showToast(msg, 'error')
+        if (
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted' &&
+          document.hidden
+        ) {
+          new Notification('Krikbuzz Live — Wicket!', { body: msg })
+        }
+      } else {
+        setUnreadWickets((n) => n + 1)
+      }
     },
-    [showToast],
+    [alertsEnabled, showToast],
   )
 
   const stream = useMatchStream({
@@ -76,6 +107,9 @@ export function MatchCentrePage({ matchIdOverride }: { matchIdOverride?: string 
       <AppHeader
         streamStatus={stream.streamStatus}
         replayedCount={stream.replayedCount}
+        alertsEnabled={alertsEnabled}
+        unreadAlerts={unreadWickets}
+        onToggleAlerts={handleToggleAlerts}
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-4">
@@ -172,10 +206,36 @@ export function MatchCentrePage({ matchIdOverride }: { matchIdOverride?: string 
                     />
                   </div>
                 ) : (
-                  <InningsSummaryCard
-                    matchId={matchId}
-                    refreshTick={stream.inningsCompletedTick}
-                  />
+                  <div className="space-y-4">
+                    <InningsSummaryCard
+                      matchId={matchId}
+                      refreshTick={stream.inningsCompletedTick}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#24324d] bg-[#111a2e] px-5 py-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          Rate this match
+                        </h3>
+                        <p className="text-xs text-slate-400">
+                          How exciting is the live action?
+                        </p>
+                      </div>
+                      <PeekRating
+                        defaultValue={4}
+                        count={5}
+                        labels={['Quiet', 'Fair', 'Good', 'Great', 'Thriller!']}
+                        size={28}
+                        lift={6}
+                        showTip
+                        showLabels
+                        onChange={(value) => {
+                          if (value > 0) {
+                            showToast(`Thanks for rating ${value}/5!`, 'success')
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
 

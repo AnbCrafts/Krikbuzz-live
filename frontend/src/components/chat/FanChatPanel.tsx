@@ -1,9 +1,10 @@
-import { AlertTriangle, Loader2, MessageSquare, Send, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, MessageSquare, ShieldAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../../context/useAuth'
 import { ApiError, api } from '../../lib/api'
 import type { ChatMessage } from '../../lib/types'
+import { SlingButton } from '../ui/SlingButton'
 
 interface FanChatPanelProps {
   matchId: string
@@ -39,8 +40,7 @@ export function FanChatPanel({
     return () => window.clearTimeout(timer)
   }, [cooldownSec])
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
+  const sendCurrentMessage = async () => {
     const trimmed = text.trim()
     if (!trimmed || !user || sending || cooldownSec > 0) return
 
@@ -72,6 +72,11 @@ export function FanChatPanel({
     } finally {
       setSending(false)
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    await sendCurrentMessage()
   }
 
   return (
@@ -183,18 +188,22 @@ export function FanChatPanel({
                 aria-label="Chat message"
                 className="h-10 flex-1 rounded-xl border border-[#24324d] bg-[#0b1120] px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
               />
-              <button
-                type="submit"
+              <SlingButton
+                onSend={() => sendCurrentMessage()}
                 disabled={sending || !text.trim() || cooldownSec > 0}
-                aria-label="Send chat message"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </button>
+                padColor="#10b981"
+                iconColor="#052e16"
+                accentColor="#34d399"
+                wellColor="#1e293b"
+                bandColor="#475569"
+                size={40}
+                armAt={28}
+                maxPull={72}
+                particles={12}
+                spread={44}
+                tapSends
+                ariaLabel="Send chat message (tap or pull)"
+              />
             </div>
             <div className="flex justify-between px-1 text-[10px] text-slate-500">
               <span>Respectful banter only</span>
