@@ -1,8 +1,9 @@
-import { Loader2, Mic, MicOff, Sparkles } from 'lucide-react'
+import { Loader2, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoiceInput } from '../../hooks/useVoiceInput'
 import { ApiError, api } from '../../lib/api'
 import { SlingButton } from '../ui/SlingButton'
+import { VoicePill } from '../ui/VoicePill'
 
 interface QaItem {
   id: number
@@ -158,38 +159,54 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
 
       {/* Input */}
       <div className="border-t border-[#24324d] p-3">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <input
-            type="text"
-            maxLength={300}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder={
-              voice.listening ? 'Listening… speak now' : 'Ask about scores, batters, wickets…'
-            }
-            aria-label="Ask a question about the match"
-            className="h-10 flex-1 rounded-xl border border-[#24324d] bg-[#0b1120] px-3 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/25"
-          />
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-[#24324d] bg-[#0b1120] pl-3 pr-1.5 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/25">
+            <input
+              type="text"
+              maxLength={300}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder={
+                voice.listening ? 'Listening…' : 'Ask about scores, batters, wickets…'
+              }
+              aria-label="Ask a question about the match"
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
+            />
 
-          {voice.supported ? (
-            <button
-              type="button"
-              onClick={voice.toggle}
-              aria-label={voice.listening ? 'Stop voice input' : 'Ask by voice'}
-              title={voice.listening ? 'Stop listening' : 'Ask by voice'}
-              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
-                voice.listening
-                  ? 'border-red-400 bg-red-500/25 text-red-200 animate-pulse'
-                  : 'border-[#24324d] bg-[#0b1120] text-slate-300 hover:border-sky-400 hover:text-white'
-              }`}
-            >
-              {voice.listening ? (
-                <MicOff className="h-4 w-4" />
-              ) : (
-                <Mic className="h-4 w-4" />
-              )}
-            </button>
-          ) : null}
+            {voice.supported ? (
+              <div className="ml-1 shrink-0">
+                <VoicePill
+                  accentColor="#38bdf8"
+                  iconColor="#cbd5e1"
+                  background="#1e293b"
+                  size={30}
+                  shape="pill"
+                  reach={8}
+                  showTime
+                  waveform
+                  slideToCancel
+                  cancelDistance={64}
+                  reactive="mic"
+                  ariaLabel="Dictate match question (slide left to cancel)"
+                  onStart={() => {
+                    voice.start()
+                  }}
+                  onStop={({ reason }) => {
+                    if (
+                      reason === 'cancel' ||
+                      reason === 'escape' ||
+                      reason === 'blur' ||
+                      reason === 'mic-denied'
+                    ) {
+                      voice.cancel()
+                    } else {
+                      voice.stop()
+                    }
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
 
           <SlingButton
             onSend={() => submitQuestion(question)}
