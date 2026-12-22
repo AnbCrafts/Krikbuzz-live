@@ -1,8 +1,9 @@
-import { Loader2, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoiceInput } from '../../hooks/useVoiceInput'
 import { ApiError, api } from '../../lib/api'
 import { SlingButton } from '../ui/SlingButton'
+import { ThoughtLine } from '../ui/ThoughtLine'
 import { VoicePill } from '../ui/VoicePill'
 
 interface QaItem {
@@ -10,7 +11,14 @@ interface QaItem {
   question: string
   answer: string
   isRefusal: boolean
+  elapsedSec: number
 }
+
+const THINKING_STEPS = [
+  'Reading your question',
+  'Checking stored ball-by-ball stats',
+  'Drafting a grounded answer',
+]
 
 const QUICK_PROMPTS = [
   'Who is the top scorer?',
@@ -39,8 +47,13 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
       setError(null)
       setQuestion('')
       setLoading(true)
+      const startedAt = performance.now()
       try {
         const res = await api.askMatch(matchId, q)
+        const elapsedSec = Math.max(
+          0.1,
+          Number(((performance.now() - startedAt) / 1000).toFixed(1)),
+        )
         const lower = res.answer.toLowerCase()
         const isRefusal =
           lower.includes('cannot answer') ||
@@ -48,7 +61,13 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
           lower.includes('no deliveries have been recorded')
         setItems((prev) => [
           ...prev,
-          { id: idRef.current++, question: q, answer: res.answer, isRefusal },
+          {
+            id: idRef.current++,
+            question: q,
+            answer: res.answer,
+            isRefusal,
+            elapsedSec,
+          },
         ])
       } catch (err) {
         setError(
@@ -124,7 +143,21 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
                   {item.question}
                 </p>
               </div>
-              <div className="flex justify-start">
+              <div className="flex flex-col items-start gap-1.5">
+                <ThoughtLine
+                  working={false}
+                  elapsed={item.elapsedSec}
+                  steps={THINKING_STEPS}
+                  label="Thinking…"
+                  doneLabel="Thought for"
+                  glyph="sparkle"
+                  color="#94a3b8"
+                  glyphColor="#38bdf8"
+                  fontSize={12}
+                  collapsible
+                  collapseOnSettle
+                  showTimer
+                />
                 <p
                   className={`max-w-[90%] rounded-2xl rounded-tl-sm border px-3 py-2 text-xs leading-relaxed sm:text-[13px] ${
                     item.isRefusal
@@ -140,9 +173,24 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
         )}
 
         {loading ? (
-          <div className="flex items-center gap-2 text-xs text-sky-300">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Checking match data…
+          <div className="flex justify-start py-1">
+            <ThoughtLine
+              working
+              steps={THINKING_STEPS}
+              label="Thinking…"
+              doneLabel="Thought for"
+              glyph="sparkle"
+              color="#7dd3fc"
+              glyphColor="#38bdf8"
+              fontSize={13}
+              breathPeriod={1.6}
+              breathDepth={0.45}
+              settleDuration={350}
+              settleBlur={2}
+              collapsible
+              collapseOnSettle
+              showTimer
+            />
           </div>
         ) : null}
 
