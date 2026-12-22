@@ -195,16 +195,20 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
             onSend={() => submitQuestion(question)}
             disabled={loading || question.trim().length < 2}
             padColor="#f5f5f5"
-            iconColor="#0f172a"
+            iconColor="#18181b"
             accentColor="#38bdf8"
-            wellColor="#1e293b"
-            bandColor="#64748b"
-            size={46}
-            strokeWidth={2.6}
-            armAt={30}
-            maxPull={110}
+            wellColor="#27272a"
+            bandColor="#52525b"
+            size={42}
+            strokeWidth={2.5}
+            armAt={38}
+            maxPull={130}
+            launchSpeed={2600}
+            recoil={0.2}
+            flight={100}
             particles={14}
-            spread={54}
+            spread={60}
+            axis="any"
             tapSends
             ariaLabel="Submit question (tap or pull)"
           />
