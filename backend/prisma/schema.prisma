@@ -1,0 +1,161 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  FAN   @map("fan")
+  ADMIN @map("admin")
+}
+
+enum MatchStatus {
+  UPCOMING      @map("upcoming")
+  LIVE          @map("live")
+  INNINGS_BREAK @map("innings_break")
+  COMPLETED     @map("completed")
+}
+
+enum ExtraType {
+  WIDE    @map("wide")
+  NO_BALL @map("no_ball")
+  BYE     @map("bye")
+  LEG_BYE @map("leg_bye")
+}
+
+enum WicketType {
+  BOWLED     @map("bowled")
+  CAUGHT     @map("caught")
+  LBW        @map("lbw")
+  RUN_OUT    @map("run_out")
+  STUMPED    @map("stumped")
+  HIT_WICKET @map("hit_wicket")
+}
+
+enum PredictionBucket {
+  LOW  @map("0-5")
+  MID  @map("6-10")
+  HIGH @map("11+")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  name         String
+  role         Role          @default(FAN)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+
+  @@map("users")
+}
+
+model Match {
+  id              String           @id
+  title           String
+  teamA           String           @map("team_a")
+  teamAShort      String           @map("team_a_short")
+  teamB           String           @map("team_b")
+  teamBShort      String           @map("team_b_short")
+  venue           String           @default("Wankhede Stadium, Mumbai")
+  status          MatchStatus      @default(LIVE)
+  oversPerInnings Int              @default(20) @map("overs_per_innings")
+  currentInnings  Int              @default(1) @map("current_innings")
+  battingTeam     String           @map("batting_team")
+  bowlingTeam     String           @map("bowling_team")
+  target          Int?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  balls            Ball[]
+  predictions      Prediction[]
+  chatMessages     ChatMessage[]
+  inningsSummaries InningsSummary[]
+
+  @@map("matches")
+}
+
+model Ball {
+  id              String      @id @default(cuid())
+  matchId         String      @map("match_id")
+  seq             Int
+  innings         Int
+  over            Int
+  ballInOver      Int         @map("ball_in_over")
+  batter          String
+  nonStriker      String      @map("non_striker")
+  bowler          String
+  runsOffBat      Int         @default(0) @map("runs_off_bat")
+  extras          Int         @default(0)
+  totalRuns       Int         @map("total_runs")
+  extraType       ExtraType?  @map("extra_type")
+  isLegal         Boolean     @default(true) @map("is_legal")
+  isWicket        Boolean     @default(false) @map("is_wicket")
+  wicketType      WicketType? @map("wicket_type")
+  dismissedPlayer String?     @map("dismissed_player")
+  commentary      String?
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, seq])
+  @@index([matchId, innings, over])
+  @@map("balls")
+}
+
+model Prediction {
+  id         String           @id @default(cuid())
+  userId     String           @map("user_id")
+  matchId    String           @map("match_id")
+  innings    Int
+  over       Int
+  bucket     PredictionBucket
+  points     Int?
+  actualRuns Int?             @map("actual_runs")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  scoredAt   DateTime?        @map("scored_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, matchId, innings, over])
+  @@index([matchId, innings, over])
+  @@index([matchId, userId])
+  @@map("predictions")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  matchId   String   @map("match_id")
+  userId    String   @map("user_id")
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@map("chat_messages")
+}
+
+model InningsSummary {
+  id         String   @id @default(cuid())
+  matchId    String   @map("match_id")
+  innings    Int
+  summary    String
+  highlights String[]
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, innings])
+  @@map("innings_summaries")
+}
