@@ -18,7 +18,7 @@ export class LlmService {
   constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY')?.trim();
     this.model =
-      this.configService.get<string>('GEMINI_MODEL') ?? 'gemini-2.5-flash';
+      this.configService.get<string>('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
     this.client = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
     if (!this.client) {
