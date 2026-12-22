@@ -22,8 +22,9 @@ describe('ChatService', () => {
     getClient: vi.fn().mockReturnValue(null),
   } as unknown as RedisService;
 
+  const mockEmit = vi.fn();
   const eventEmitter = {
-    emit: vi.fn(),
+    emit: mockEmit,
   } as unknown as EventEmitter2;
 
   let service: ChatService;
@@ -47,7 +48,7 @@ describe('ChatService', () => {
   it('allows clean cricket messages and emits realtime event', async () => {
     const result = await service.postMessage('u1', 'Fan', 'demo', 'What a six!');
     expect(result.text).toBe('What a six!');
-    expect(eventEmitter.emit).toHaveBeenCalledTimes(1);
+    expect(mockEmit).toHaveBeenCalledTimes(1);
   });
 
   it('blocks abusive messages via deterministic filter with HTTP 422', async () => {
