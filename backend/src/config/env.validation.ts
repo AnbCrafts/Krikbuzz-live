@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+const booleanFromEnv = z
+  .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+  .transform((value) => value === true || value === 'true' || value === '1');
+
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+
+  DATABASE_URL: z.string().optional().default(''),
+
+  JWT_SECRET: z.string().min(8).default('dev-only-jwt-secret-change-me'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+
+  SIMULATOR_ENABLED: booleanFromEnv.default(true),
+  SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(500).max(60000).default(3000),
+  DEMO_MATCH_ID: z.string().min(1).default('demo'),
+
+  REDIS_URL: z.string().optional().default(''),
+
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+
+  OBSERVE_APP_KEY: z.string().optional().default(''),
+  OBSERVE_APP_SECRET: z.string().optional().default(''),
+});
+
+export type EnvConfig = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): EnvConfig {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+  return result.data;
+}
