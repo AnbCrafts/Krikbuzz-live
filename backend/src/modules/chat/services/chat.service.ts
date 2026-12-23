@@ -148,11 +148,12 @@ export class ChatService {
       );
     }
 
-    if (!this.llmService.isEnabled) {
+    if (!this.llmService.isChannelEnabled('chat')) {
       return;
     }
 
     const verdict = await this.llmService.generateText({
+      channel: 'chat',
       systemInstruction:
         'You are a strict cricket fan chat moderator. Reply with EXACTLY one word: ALLOW or BLOCK. BLOCK hate speech, slurs, profanity, harassment, threats, sexual abuse, or spam/scams. ALLOW normal cricket banter, excitement, and criticism of players/shots.',
       prompt: `Message: """${text}"""`,

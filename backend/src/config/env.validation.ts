@@ -23,7 +23,21 @@ export const envSchema = z.object({
   REDIS_URL: z.string().optional().default(''),
 
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
+
+  // Dual-LLM split: isolated model/key/cooldown for Match/Balls vs Chat/Ask
+  GEMINI_MATCH_API_KEY: z.string().optional().default(''),
+  GEMINI_MATCH_MODEL: z.string().optional().default(''),
+  GEMINI_CHAT_API_KEY: z.string().optional().default(''),
+  GEMINI_CHAT_MODEL: z.string().optional().default(''),
+
+  // Secondary LLM provider (automatic failover when Gemini hits 429/timeout/error)
+  GROQ_API_KEY: z.string().optional().default(''),
+  GROQ_MODEL: z.string().min(1).default('qwen/qwen3.8-27b'),
+
+  AI_COMMENTARY_MODE: z
+    .enum(['fallback', 'key_events', 'all'])
+    .default('key_events'),
 
   OBSERVE_APP_KEY: z.string().optional().default(''),
   OBSERVE_APP_SECRET: z.string().optional().default(''),

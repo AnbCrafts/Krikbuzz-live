@@ -15,6 +15,7 @@ describe('ChatService', () => {
 
   const llmService = {
     isEnabled: true,
+    isChannelEnabled: vi.fn().mockReturnValue(true),
     generateText: vi.fn(),
   } as unknown as LlmService;
 
