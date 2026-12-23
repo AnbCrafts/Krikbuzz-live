@@ -27,55 +27,7 @@ import {
   toBallStatInput,
 } from '../../matches/services/ball.mapper.js';
 import type { SimulateBallInput } from '../validations/simulator.validation.js';
-
-const TEAM_LINEUPS: Record<string, { batters: string[]; bowlers: string[] }> = {
-  India: {
-    batters: [
-      'Rohit Sharma',
-      'Shubman Gill',
-      'Virat Kohli',
-      'Suryakumar Yadav',
-      'Hardik Pandya',
-      'Rishabh Pant',
-      'Ravindra Jadeja',
-      'Axar Patel',
-      'Kuldeep Yadav',
-      'Jasprit Bumrah',
-      'Arshdeep Singh',
-    ],
-    bowlers: [
-      'Jasprit Bumrah',
-      'Arshdeep Singh',
-      'Hardik Pandya',
-      'Ravindra Jadeja',
-      'Kuldeep Yadav',
-      'Axar Patel',
-    ],
-  },
-  Australia: {
-    batters: [
-      'Travis Head',
-      'David Warner',
-      'Mitchell Marsh',
-      'Glenn Maxwell',
-      'Marcus Stoinis',
-      'Tim David',
-      'Josh Inglis',
-      'Pat Cummins',
-      'Mitchell Starc',
-      'Adam Zampa',
-      'Josh Hazlewood',
-    ],
-    bowlers: [
-      'Mitchell Starc',
-      'Josh Hazlewood',
-      'Pat Cummins',
-      'Adam Zampa',
-      'Glenn Maxwell',
-      'Marcus Stoinis',
-    ],
-  },
-};
+import { SEED_MATCHES, TEAM_LINEUPS } from './match-catalog.js';
 
 const FALLBACK_BATTERS = [
   'Batter 1',
@@ -116,7 +68,8 @@ export class SimulatorService implements OnModuleInit, OnModuleDestroy {
   private readonly enabled: boolean;
   private readonly intervalMs: number;
   private readonly demoMatchId: string;
-  private timer: NodeJS.Timeout | null = null;
+  private readonly timers: NodeJS.Timeout[] = [];
+  private readonly startTimeouts: NodeJS.Timeout[] = [];
   private readonly inFlightMatches = new Set<string>();
 
   constructor(
@@ -143,22 +96,43 @@ export class SimulatorService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    await this.ensureDemoMatchExists();
+    await this.ensureSeedMatchesExist();
 
-    this.timer = setInterval(() => {
-      void this.tickDemoMatch();
-    }, this.intervalMs);
+    // Start each seeded match on a staggered interval so DB writes stay smooth.
+    for (const def of SEED_MATCHES) {
+      const matchId = def.id === 'demo' ? this.demoMatchId : def.id;
+      const interval = def.id === 'demo' ? this.intervalMs : def.intervalMs;
+
+      const schedule = () => {
+        const timer = setInterval(() => {
+          void this.tickMatch(matchId);
+        }, interval);
+        this.timers.push(timer);
+      };
+
+      if (def.initialDelayMs > 0) {
+        const timeout = setTimeout(schedule, def.initialDelayMs);
+        this.startTimeouts.push(timeout);
+      } else {
+        schedule();
+      }
+    }
 
     this.logger.log(
-      `Demo ball simulator started for match="${this.demoMatchId}" every ${this.intervalMs}ms`,
+      `Ball simulator started for ${SEED_MATCHES.length} live matches (demo=${this.intervalMs}ms, others staggered 5–6s)`,
     );
   }
 
   onModuleDestroy(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+    for (const timeout of this.startTimeouts) {
+      clearTimeout(timeout);
     }
+    this.startTimeouts.length = 0;
+
+    for (const timer of this.timers) {
+      clearInterval(timer);
+    }
+    this.timers.length = 0;
   }
 
   async simulateDeliveries(
@@ -190,39 +164,42 @@ export class SimulatorService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async tickDemoMatch(): Promise<void> {
-    if (this.inFlightMatches.has(this.demoMatchId)) return;
-    this.inFlightMatches.add(this.demoMatchId);
+  private async tickMatch(matchId: string): Promise<void> {
+    if (this.inFlightMatches.has(matchId)) return;
+    this.inFlightMatches.add(matchId);
 
     try {
-      await this.recordNextBall(this.demoMatchId);
+      await this.recordNextBall(matchId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`Simulator tick failed for "${this.demoMatchId}": ${msg}`);
+      this.logger.warn(`Simulator tick failed for "${matchId}": ${msg}`);
     } finally {
-      this.inFlightMatches.delete(this.demoMatchId);
+      this.inFlightMatches.delete(matchId);
     }
   }
 
-  private async ensureDemoMatchExists(): Promise<void> {
-    await this.prisma.match.upsert({
-      where: { id: this.demoMatchId },
-      update: {},
-      create: {
-        id: this.demoMatchId,
-        title: 'India vs Australia — Live Demo T20',
-        teamA: 'India',
-        teamAShort: 'IND',
-        teamB: 'Australia',
-        teamBShort: 'AUS',
-        venue: 'Wankhede Stadium, Mumbai',
-        status: MatchStatus.LIVE,
-        oversPerInnings: 20,
-        currentInnings: 1,
-        battingTeam: 'India',
-        bowlingTeam: 'Australia',
-      },
-    });
+  private async ensureSeedMatchesExist(): Promise<void> {
+    for (const def of SEED_MATCHES) {
+      const id = def.id === 'demo' ? this.demoMatchId : def.id;
+      await this.prisma.match.upsert({
+        where: { id },
+        update: {},
+        create: {
+          id,
+          title: def.title,
+          teamA: def.teamA,
+          teamAShort: def.teamAShort,
+          teamB: def.teamB,
+          teamBShort: def.teamBShort,
+          venue: def.venue,
+          status: MatchStatus.LIVE,
+          oversPerInnings: def.oversPerInnings,
+          currentInnings: 1,
+          battingTeam: def.teamA,
+          bowlingTeam: def.teamB,
+        },
+      });
+    }
   }
 
   async recordNextBall(

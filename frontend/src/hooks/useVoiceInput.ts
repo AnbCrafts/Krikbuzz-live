@@ -19,6 +19,7 @@ interface SpeechRecognitionLike {
   onend: (() => void) | null
   start: () => void
   stop: () => void
+  abort?: () => void
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike
@@ -35,24 +36,21 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 export function useVoiceInput(onTranscript: (text: string) => void) {
   const [listening, setListening] = useState(false)
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const cancelledRef = useRef(false)
   const supported = getSpeechRecognitionCtor() !== null
 
-  const toggle = useCallback(() => {
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop()
-      setListening(false)
-      return
-    }
-
+  const start = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor()
-    if (!Ctor) return
+    if (!Ctor || recognitionRef.current) return
 
+    cancelledRef.current = false
     const recognition = new Ctor()
     recognition.lang = 'en-IN'
     recognition.interimResults = false
     recognition.maxAlternatives = 1
 
     recognition.onresult = (event) => {
+      if (cancelledRef.current) return
       const transcript = event.results?.[0]?.[0]?.transcript?.trim()
       if (transcript) {
         onTranscript(transcript)
@@ -61,6 +59,7 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 
     recognition.onerror = () => {
       setListening(false)
+      recognitionRef.current = null
     }
 
     recognition.onend = () => {
@@ -70,8 +69,43 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 
     recognitionRef.current = recognition
     setListening(true)
-    recognition.start()
-  }, [listening, onTranscript])
+    try {
+      recognition.start()
+    } catch {
+      setListening(false)
+      recognitionRef.current = null
+    }
+  }, [onTranscript])
 
-  return { supported, listening, toggle }
+  const stop = useCallback(() => {
+    if (!recognitionRef.current) return
+    cancelledRef.current = false
+    try {
+      recognitionRef.current.stop()
+    } catch {
+      recognitionRef.current = null
+      setListening(false)
+    }
+  }, [])
+
+  const cancel = useCallback(() => {
+    cancelledRef.current = true
+    const rec = recognitionRef.current
+    recognitionRef.current = null
+    setListening(false)
+    if (!rec) return
+    try {
+      if (rec.abort) rec.abort()
+      else rec.stop()
+    } catch {
+      // Ignore abort errors.
+    }
+  }, [])
+
+  const toggle = useCallback(() => {
+    if (listening) stop()
+    else start()
+  }, [listening, start, stop])
+
+  return { supported, listening, start, stop, cancel, toggle }
 }
