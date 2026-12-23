@@ -24,6 +24,9 @@ export const envSchema = z.object({
 
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  AI_COMMENTARY_MODE: z
+    .enum(['fallback', 'key_events', 'all'])
+    .default('fallback'),
 
   OBSERVE_APP_KEY: z.string().optional().default(''),
   OBSERVE_APP_SECRET: z.string().optional().default(''),
