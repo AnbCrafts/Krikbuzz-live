@@ -106,6 +106,7 @@ export class AiService {
     });
 
     const aiLine = await this.llmService.generateText({
+      channel: 'match',
       systemInstruction:
         'You are a crisp cricket commentator. Write EXACTLY one lively sentence (max 22 words) describing ONLY the given ball facts. Do NOT invent scores, totals, wickets count, weather, venue, or prior events not present in the facts.',
       prompt: `Ball data: ${ballFacts}`,
@@ -195,6 +196,7 @@ export class AiService {
     };
 
     const aiAnswer = await this.llmService.generateText({
+      channel: 'chat',
       systemInstruction: [
         'You are the grounded Q&A assistant for Krikbuzz Live.',
         'STRICT RULES:',
@@ -269,6 +271,7 @@ export class AiService {
     });
 
     const raw = await this.llmService.generateText({
+      channel: 'match',
       systemInstruction:
         'Summarize the completed cricket innings ONLY from the JSON data. Return strict JSON with keys "summary" (1-2 sentences) and "highlights" (array of EXACTLY 3 concise factual strings). No markdown code fences.',
       prompt: `Innings data: ${promptData}`,
