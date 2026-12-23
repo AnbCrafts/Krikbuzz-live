@@ -34,11 +34,18 @@ interface FallOfWicket {
   wicketType: string | null;
 }
 
+const ASK_CACHE_TTL_MS = 10 * 60_000;
+const ASK_CACHE_MAX_ENTRIES = 250;
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly commentaryMode: 'fallback' | 'key_events' | 'all';
   private readonly demoMatchId: string;
+  private readonly askCache = new Map<
+    string,
+    { answer: string; expiresAt: number }
+  >();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -49,7 +56,7 @@ export class AiService {
     this.commentaryMode =
       this.configService?.get<'fallback' | 'key_events' | 'all'>(
         'AI_COMMENTARY_MODE',
-      ) ?? 'fallback';
+      ) ?? 'key_events';
     this.demoMatchId =
       this.configService?.get<string>('DEMO_MATCH_ID') ?? 'demo';
   }
@@ -138,6 +145,14 @@ export class AiService {
       orderBy: { seq: 'asc' },
     });
 
+    const lastSeq = allBalls.length > 0 ? allBalls[allBalls.length - 1].seq : 0;
+    const normalizedQuestion = question.trim().toLowerCase().replace(/\s+/g, ' ');
+    const cacheKey = `${matchId}:${lastSeq}:${normalizedQuestion}`;
+    const cached = this.askCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { answer: cached.answer };
+    }
+
     const innings1Balls = allBalls.filter((b) => b.innings === 1);
     const innings2Balls = allBalls.filter((b) => b.innings === 2);
 
@@ -213,12 +228,9 @@ export class AiService {
       timeoutMs: 8_000,
     });
 
-    if (aiAnswer) {
-      return { answer: aiAnswer };
-    }
-
-    return {
-      answer: this.buildFallbackAnswer({
+    const finalAnswer =
+      aiAnswer ??
+      this.buildFallbackAnswer({
         question,
         matchTitle: match.title,
         currentInnings: match.currentInnings,
@@ -232,8 +244,19 @@ export class AiService {
         innings1Overs,
         innings2Overs,
         totalBalls: allBalls.length,
-      }),
-    };
+      });
+
+    // Cache responses per (matchId, lastSeq, question) so spikes hit the LLM only once.
+    if (this.askCache.size >= ASK_CACHE_MAX_ENTRIES) {
+      const oldestKey = this.askCache.keys().next().value;
+      if (oldestKey) this.askCache.delete(oldestKey);
+    }
+    this.askCache.set(cacheKey, {
+      answer: finalAnswer,
+      expiresAt: Date.now() + ASK_CACHE_TTL_MS,
+    });
+
+    return { answer: finalAnswer };
   }
 
   @OnEvent(APP_EVENTS.INNINGS_COMPLETED)

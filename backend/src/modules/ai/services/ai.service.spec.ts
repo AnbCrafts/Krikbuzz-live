@@ -139,4 +139,27 @@ describe('AiService', () => {
     );
     expect(refused.answer.toLowerCase()).toContain('cannot answer');
   });
+
+  it('caches identical /ask responses per (matchId, lastSeq, question)', async () => {
+    const mockGenerate = llmService.generateText as ReturnType<typeof vi.fn>;
+    mockGenerate.mockResolvedValueOnce('Jos Buttler leads with 10 runs off 2 balls.');
+
+    const first = await service.askMatch('eng-sa', 'Who is leading?');
+    const second = await service.askMatch('eng-sa', '  who   is leading? ');
+
+    expect(first.answer).toBe('Jos Buttler leads with 10 runs off 2 balls.');
+    expect(second.answer).toBe(first.answer);
+    expect(mockGenerate).toHaveBeenCalledTimes(1);
+
+    // Advance seq by adding a ball -> cache misses and recomputes
+    mockBallFindMany.mockResolvedValueOnce([
+      ...sampleBalls,
+      { ...sampleBalls[1], seq: 3, ballInOver: 3, runsOffBat: 1, totalRuns: 1 },
+    ]);
+    mockGenerate.mockResolvedValueOnce('Jos Buttler leads with 11 runs off 3 balls.');
+
+    const third = await service.askMatch('eng-sa', 'Who is leading?');
+    expect(third.answer).toBe('Jos Buttler leads with 11 runs off 3 balls.');
+    expect(mockGenerate).toHaveBeenCalledTimes(2);
+  });
 });
