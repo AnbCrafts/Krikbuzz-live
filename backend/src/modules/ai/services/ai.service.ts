@@ -45,6 +45,13 @@ export class AiService {
   }
 
   async generateBallCommentary(ball: BallEventPayload): Promise<string> {
+    const demoMatchId = process.env.DEMO_MATCH_ID ?? 'demo';
+
+    // Preserve Gemini free-tier quota for the primary demo match, Ask AI, and chat moderation.
+    if (ball.matchId !== demoMatchId) {
+      return this.buildFallbackCommentary(ball);
+    }
+
     const ballFacts = JSON.stringify({
       over: `${ball.over - 1}.${ball.ballInOver}`,
       bowler: ball.bowler,

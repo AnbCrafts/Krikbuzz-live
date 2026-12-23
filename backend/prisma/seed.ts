@@ -2,7 +2,12 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcryptjs';
 import pg from 'pg';
-import { MatchStatus, PrismaClient, Role } from '../src/generated/prisma/client.js';
+import {
+  MatchStatus,
+  PrismaClient,
+  Role,
+} from '../src/generated/prisma/client.js';
+import { SEED_MATCHES } from '../src/modules/simulator/services/match-catalog.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -16,24 +21,35 @@ const prisma = new PrismaClient({ adapter });
 async function main(): Promise<void> {
   const demoMatchId = process.env.DEMO_MATCH_ID ?? 'demo';
 
-  await prisma.match.upsert({
-    where: { id: demoMatchId },
-    update: {},
-    create: {
-      id: demoMatchId,
-      title: 'India vs Australia — Live Demo T20',
-      teamA: 'India',
-      teamAShort: 'IND',
-      teamB: 'Australia',
-      teamBShort: 'AUS',
-      venue: 'Wankhede Stadium, Mumbai',
-      status: MatchStatus.LIVE,
-      oversPerInnings: 20,
-      currentInnings: 1,
-      battingTeam: 'India',
-      bowlingTeam: 'Australia',
-    },
-  });
+  for (const def of SEED_MATCHES) {
+    const id = def.id === 'demo' ? demoMatchId : def.id;
+    await prisma.match.upsert({
+      where: { id },
+      update: {
+        title: def.title,
+        teamA: def.teamA,
+        teamAShort: def.teamAShort,
+        teamB: def.teamB,
+        teamBShort: def.teamBShort,
+        venue: def.venue,
+        oversPerInnings: def.oversPerInnings,
+      },
+      create: {
+        id,
+        title: def.title,
+        teamA: def.teamA,
+        teamAShort: def.teamAShort,
+        teamB: def.teamB,
+        teamBShort: def.teamBShort,
+        venue: def.venue,
+        status: MatchStatus.LIVE,
+        oversPerInnings: def.oversPerInnings,
+        currentInnings: 1,
+        battingTeam: def.teamA,
+        bowlingTeam: def.teamB,
+      },
+    });
+  }
 
   const adminEmail = (
     process.env.SEED_ADMIN_EMAIL ?? 'admin@krikbuzz.live'
@@ -69,7 +85,10 @@ async function main(): Promise<void> {
     },
   });
 
-  console.log(`Seed complete: match="${demoMatchId}", admin="${adminEmail}", fan="${fanEmail}"`);
+  const ids = SEED_MATCHES.map((m) => (m.id === 'demo' ? demoMatchId : m.id));
+  console.log(
+    `Seed complete: matches=[${ids.join(', ')}], admin="${adminEmail}", fan="${fanEmail}"`,
+  );
 }
 
 main()
