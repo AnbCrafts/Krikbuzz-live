@@ -12,9 +12,10 @@ describe('AiService', () => {
     ball: { findMany: mockBallFindMany, update: mockBallUpdate },
   } as unknown as PrismaService;
 
+  const mockGenerateText = vi.fn().mockResolvedValue(null);
   const llmService = {
     isEnabled: false,
-    generateText: vi.fn().mockResolvedValue(null),
+    generateText: mockGenerateText,
   } as unknown as LlmService;
 
   const eventEmitter = {
@@ -141,25 +142,24 @@ describe('AiService', () => {
   });
 
   it('caches identical /ask responses per (matchId, lastSeq, question)', async () => {
-    const mockGenerate = llmService.generateText as ReturnType<typeof vi.fn>;
-    mockGenerate.mockResolvedValueOnce('Jos Buttler leads with 10 runs off 2 balls.');
+    mockGenerateText.mockResolvedValueOnce('Jos Buttler leads with 10 runs off 2 balls.');
 
     const first = await service.askMatch('eng-sa', 'Who is leading?');
     const second = await service.askMatch('eng-sa', '  who   is leading? ');
 
     expect(first.answer).toBe('Jos Buttler leads with 10 runs off 2 balls.');
     expect(second.answer).toBe(first.answer);
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
 
     // Advance seq by adding a ball -> cache misses and recomputes
     mockBallFindMany.mockResolvedValueOnce([
       ...sampleBalls,
       { ...sampleBalls[1], seq: 3, ballInOver: 3, runsOffBat: 1, totalRuns: 1 },
     ]);
-    mockGenerate.mockResolvedValueOnce('Jos Buttler leads with 11 runs off 3 balls.');
+    mockGenerateText.mockResolvedValueOnce('Jos Buttler leads with 11 runs off 3 balls.');
 
     const third = await service.askMatch('eng-sa', 'Who is leading?');
     expect(third.answer).toBe('Jos Buttler leads with 11 runs off 3 balls.');
-    expect(mockGenerate).toHaveBeenCalledTimes(2);
+    expect(mockGenerateText).toHaveBeenCalledTimes(2);
   });
 });
