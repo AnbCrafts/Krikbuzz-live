@@ -190,3 +190,16 @@ Inside `LlmService` (`backend/src/infrastructure/llm/llm.service.ts`):
   - **A:** Local `npm run start:dev` and Render were both ticking against the same Supabase DB simultaneously, racing on the same `seq`. Stopping local dev resolved it immediately.
 - **Q5: Why did Ask AI refuse *"what is the predicted win rate and winner?"*?**
   - **A:** Working exactly as required by **M6(b)** — we don't store win probability or match-winner predictions (only per-over run buckets `0-5`, `6-10`, `11+`), so refusing prevents hallucination.
+- **Q6: What do the params in `wss://krikbuzz-live-esxh.onrender.com/ws?matchId=demo&since=40` mean?**
+  - **A:** `wss://` is encrypted WebSocket Secure (required on HTTPS pages like Vercel). `/ws` is the native gateway path outside `/api`. `matchId=demo` picks which room (`rooms.get(matchId)`) to subscribe to (defaults to `demo`). `since=40` is the last ball sequence number (`seq`) the client already has — the server replays every ball with `seq > 40` in ascending order before delivering live balls (defaults to `0`).
+- **Q7: What events are used in the WebSocket, what triggers them, and what happens on each?**
+  - **A:** Backend `EventEmitter2` events (`APP_EVENTS`) map directly to WS JSON messages:
+    1. `match.ball.recorded` → `type: "ball"` (triggered by `SimulatorService.recordNextBall()` after DB insert; broadcasts ball immediately & frontend updates scoreboard + `lastSeqRef`).
+    2. `match.ball.commentary_updated` → `type: "commentary"` (triggered async by `AiService` after updating `balls.commentary`; frontend patches commentary text onto matching ball by `seq`).
+    3. `match.chat.message_created` → `type: "chat"` (triggered by `ChatService.postMessage()` after rate limit + moderation + DB insert; frontend appends chat message deduped by `id`).
+    4. `match.over.completed` → `type: "over_completed"` (triggered by `SimulatorService` on the 6th legal ball of an over; backend `PredictionsService` scores pending predictions 10/3/0 and frontend refreshes predictions & leaderboard).
+    5. `match.innings.completed` → `type: "innings_completed"` (triggered by `SimulatorService` at max overs / 10 wickets / target chased; backend `AiService` generates G2 3-highlight summary and frontend refetches match + summary).
+    6. WS-only `type: "error"` (sent if replay DB query fails on connect).
+    - Lifecycle events: `handleConnection` / `handleDisconnect`, 30s `ping`/`pong` heartbeat on server; `onopen`, `onmessage`, `onerror`, `onclose` on browser.
+- **Q8: How is exponential backoff implemented in `useMatchStream.ts`?**
+  - **A:** On `ws.onclose` / connection failure, `reconnectAttempts += 1` and `delay = Math.min(10_000, 1000 * 2 ** (reconnectAttempts - 1))` → retries at `1s, 2s, 4s, 8s`, then caps at `10s`. Resets `reconnectAttempts = 0` inside `ws.onopen`. *(Production bonus point: add random **jitter** at 100k scale to prevent a **thundering herd** on server restart.)*
