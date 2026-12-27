@@ -71,6 +71,7 @@ export class SimulatorService implements OnModuleInit, OnModuleDestroy {
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly startTimeouts: NodeJS.Timeout[] = [];
   private readonly inFlightMatches = new Set<string>();
+  private readonly matchLocks = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -203,6 +204,50 @@ export class SimulatorService implements OnModuleInit, OnModuleDestroy {
   }
 
   async recordNextBall(
+    matchId: string,
+    override?: SimulateBallInput,
+  ): Promise<BallEventPayload> {
+    const previous = this.matchLocks.get(matchId) ?? Promise.resolve();
+    const run = previous
+      .catch(() => undefined)
+      .then(() => this.recordNextBallWithRetry(matchId, override));
+
+    this.matchLocks.set(matchId, run);
+    try {
+      return await run;
+    } finally {
+      if (this.matchLocks.get(matchId) === run) {
+        this.matchLocks.delete(matchId);
+      }
+    }
+  }
+
+  private async recordNextBallWithRetry(
+    matchId: string,
+    override?: SimulateBallInput,
+  ): Promise<BallEventPayload> {
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.executeRecordNextBall(matchId, override);
+      } catch (err) {
+        const isUniqueSeqCollision =
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          (err as { code?: string }).code === 'P2002';
+        if (!isUniqueSeqCollision || attempt === maxAttempts) {
+          throw err;
+        }
+        this.logger.warn(
+          `Retrying recordNextBall for "${matchId}" after seq collision (attempt ${attempt}/${maxAttempts})`,
+        );
+      }
+    }
+    throw new Error(`Failed to record next ball for "${matchId}"`);
+  }
+
+  private async executeRecordNextBall(
     matchId: string,
     override?: SimulateBallInput,
   ): Promise<BallEventPayload> {

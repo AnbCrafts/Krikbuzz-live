@@ -14,7 +14,28 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL must be set before running the seed script.');
 }
 
-const pool = new pg.Pool({ connectionString: databaseUrl });
+function createSeedPool(connectionString: string): pg.Pool {
+  try {
+    const url = new URL(connectionString);
+    const isLocal =
+      url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    const sslMode = url.searchParams.get('sslmode');
+
+    if (!isLocal && sslMode !== 'disable') {
+      url.searchParams.delete('sslmode');
+      return new pg.Pool({
+        connectionString: url.toString(),
+        ssl: { rejectUnauthorized: false },
+      });
+    }
+  } catch {
+    // Fallback to raw connectionString
+  }
+
+  return new pg.Pool({ connectionString });
+}
+
+const pool = createSeedPool(databaseUrl);
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 

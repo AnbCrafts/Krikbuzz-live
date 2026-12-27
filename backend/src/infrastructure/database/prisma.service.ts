@@ -20,7 +20,7 @@ export class PrismaService
   constructor() {
     const connectionString = process.env.DATABASE_URL;
     const pool = connectionString
-      ? new pg.Pool({ connectionString })
+      ? PrismaService.createPool(connectionString)
       : new pg.Pool();
     const adapter = new PrismaPg(pool);
 
@@ -28,6 +28,27 @@ export class PrismaService
 
     this.pool = pool;
     this.hasDatabaseUrl = Boolean(connectionString);
+  }
+
+  private static createPool(connectionString: string): pg.Pool {
+    try {
+      const url = new URL(connectionString);
+      const isLocal =
+        url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+      const sslMode = url.searchParams.get('sslmode');
+
+      if (!isLocal && sslMode !== 'disable') {
+        url.searchParams.delete('sslmode');
+        return new pg.Pool({
+          connectionString: url.toString(),
+          ssl: { rejectUnauthorized: false },
+        });
+      }
+    } catch {
+      // Fallback to raw connectionString if URL parsing fails
+    }
+
+    return new pg.Pool({ connectionString });
   }
 
   async onModuleInit(): Promise<void> {
