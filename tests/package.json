@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "autocannon": "^9.0.0",
+    "ws": "^8.23.4"
+  }
+}
